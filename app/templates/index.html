@@ -69,6 +69,14 @@
                   <i class="bi bi-download"></i> 更新
                 </button>
               </div>
+              <div class="mt-1">
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="openLogs()">
+                  <i class="bi bi-journal-text"></i> 运行日志
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="exportLogs()">
+                  <i class="bi bi-file-earmark-zip"></i> 导出日志
+                </button>
+              </div>
               <div class="text-danger mt-1" v-if="upd.error">{{ upd.error }}</div>
               <div class="text-muted mt-1" v-if="upd.message">{{ upd.message }}</div>
               <div class="text-muted mt-1" v-if="upd.detail">{{ upd.detail }}</div>
@@ -520,6 +528,42 @@
           <div class="modal-body">
             <pre>{{ run_log }}</pre>
           </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="exportLogs()">
+              <i class="bi bi-file-earmark-zip"></i> 导出日志
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模态框 运行日志查看器（系统日志 + 任务输出） -->
+    <div class="modal" tabindex="-1" id="runLogViewModal">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><b>运行日志</b>
+              <small class="text-muted" v-if="logView.file">{{ logView.file }}</small>
+            </h5>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+          <div class="modal-body">
+            <pre style="white-space: pre-wrap; word-break: break-all; font-size: 12px;">{{ logView.text || '（暂无日志）' }}</pre>
+          </div>
+          <div class="modal-footer">
+            <label class="mr-auto small"><input type="checkbox" v-model="logView.auto"> 自动刷新</label>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="loadLogs()">
+              <i class="bi bi-arrow-repeat"></i> 刷新
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="exportLogs()">
+              <i class="bi bi-file-earmark-zip"></i> 导出日志
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="copyLogs()">
+              <i class="bi bi-clipboard"></i> 复制
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -663,6 +707,8 @@
       data: {
         version: "[[ version ]]",
         plugin_flags: "[[ plugin_flags ]]",
+        // 运行日志查看器
+        logView: { text: "", file: "", auto: true, timer: null },
         // 内部更新状态
         upd: {
           latest: "", can_update: false, busy: false, checking: false,
@@ -763,6 +809,13 @@
       mounted() {
         this.fetchData();
         this.checkUpdate(true);
+        $('#runLogViewModal').on('show.bs.modal', () => {
+          if (this.logView.auto && !this.logView.timer) {
+            this.logView.timer = setInterval(() => this.loadLogs(), 3000);
+          }
+        }).on('hide.bs.modal', () => {
+          if (this.logView.timer) { clearInterval(this.logView.timer); this.logView.timer = null; }
+        });
         $('[data-toggle="tooltip"]').tooltip();
         document.addEventListener('keydown', this.handleKeyDown);
         document.addEventListener('click', (e) => {
@@ -776,6 +829,36 @@
         window.removeEventListener('beforeunload', this.handleBeforeUnload);
       },
       methods: {
+        // ---------------- 运行日志 ----------------
+        openLogs() {
+          $('#runLogViewModal').modal('show');
+          this.loadLogs();
+        },
+        loadLogs() {
+          axios.get(BASE + '/api/logs', { params: { lines: 500 } })
+            .then(res => {
+              const d = res.data || {};
+              if (d.success) {
+                this.logView.text = d.data.text || "";
+                this.logView.file = d.data.file || "";
+              }
+            })
+            .catch(() => {});
+        },
+        copyLogs() {
+          const text = this.logView.text || "";
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => this.showToast('日志已复制', 'success'));
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta);
+            this.showToast('日志已复制', 'success');
+          }
+        },
+        exportLogs() {
+          window.open(BASE + '/api/logs/export', '_blank');
+        },
         // ---------------- 内部更新 ----------------
         checkUpdate(silent) {
           this.upd.checking = true;

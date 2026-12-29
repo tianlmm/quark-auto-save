@@ -17,6 +17,7 @@ mkdir -p "${VAR_DIR}/config" 2>/dev/null || true
 export PORT="${PORT:-${TRIM_SERVICE_PORT:-5005}}"
 export HOST="${HOST:-0.0.0.0}"
 export CONFIG_PATH="${CONFIG_PATH:-${VAR_DIR}/config/quark_config.json}"
+export LOG_FILE="${LOG_FILE:-${VAR_DIR}/runtime.log}"
 export WEBUI_AUTH="${WEBUI_AUTH:-off}"
 # fnOS 统一网关：桌面图标 / FN Connect 走 Unix Socket
 export GATEWAY_SOCKET="${GATEWAY_SOCKET:-${APP_DIR}/app.sock}"

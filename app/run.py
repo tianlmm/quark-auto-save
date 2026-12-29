@@ -35,6 +35,7 @@ parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, parent_dir)
 from quark_auto_save import Quark, Config, MagicRename
 from updater import Updater, RESTART_EXIT_CODE, DEFAULT_CONFIG as UPDATE_DEFAULTS
+import logstore
 
 print(
     r"""
@@ -114,6 +115,13 @@ if not DEBUG:
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     logging.getLogger("apscheduler").setLevel(logging.ERROR)
     sys.modules["flask.cli"].show_server_banner = lambda *x: None
+
+# 运行日志：内存环形缓冲 + 轮转文件（LOG_FILE 可用环境变量指定）
+LOG_FILE = os.environ.get("LOG_FILE", "").strip() or os.path.join(
+    os.path.dirname(os.path.abspath(CONFIG_PATH)), "runtime.log"
+)
+logstore.setup(LOG_FILE)
+logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO, force=False)
 
 
 def gen_md5(string):
@@ -277,6 +285,46 @@ def schedule_restart():
         os._exit(RESTART_EXIT_CODE)
 
     threading.Thread(target=_restart, daemon=True).start()
+
+
+# ==================== 运行日志 ====================
+@app.route("/api/logs")
+def api_logs():
+    if not is_login():
+        return jsonify({"success": False, "message": "未登录"})
+    try:
+        lines = int(request.args.get("lines", 300))
+    except (TypeError, ValueError):
+        lines = 300
+    return jsonify({
+        "success": True,
+        "data": {
+            "text": logstore.scrub(logstore.recent(lines)),
+            "file": logstore.LOG_FILE or "",
+            "total": logstore.size(),
+        },
+    })
+
+
+@app.route("/api/logs/export")
+def api_logs_export():
+    if not is_login():
+        return jsonify({"success": False, "message": "未登录"})
+    try:
+        data, name = logstore.build_export(
+            config_data, app.config.get("APP_VERSION", "dev"), CONFIG_PATH
+        )
+    except Exception as e:  # noqa: BLE001
+        logging.error(f"导出日志失败: {e}")
+        return jsonify({"success": False, "message": f"导出日志失败：{e}"})
+    return Response(
+        data,
+        mimetype="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 # 处理运行脚本请求

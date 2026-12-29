@@ -52,6 +52,19 @@ appcenter-cli install-fpk quark-auto-save_1.0.0_x86.fpk
 > 早期版本只配了端口入口（`type: iframe` + `port`），FN Connect 会提示"暂无权限访问该服务"，
 > 因为端口入口不参与网关转发、也不继承登录态。
 
+
+## 运行日志与诊断包导出
+
+- WebUI 侧边栏「运行日志」：实时查看最近 3000 行（内存环形缓冲 + `runtime.log` 轮转文件，
+  1 MB × 3 份），包含启动过程、调度器、任务子进程输出；支持自动刷新与复制。
+- 「导出日志」：一键下载 `quark-auto-save-logs-<版本>-<时间>.zip`，可直接发给开发者。包内含：
+  - `info.json`：版本、Python 解释器、平台、任务摘要、环境变量（敏感值打码）
+  - `config.sanitized.json`：配置脱敏副本（cookie / 密码 / token 全部 `***`）
+  - `runtime.log`：最近运行日志；`runtime.file.log`：轮转文件尾部
+  - `app.log` / `install.log`：存在时附上尾部
+- 日志文件位置：fnOS 下 `var/runtime.log`（`LOG_FILE` 可覆盖）；Docker 下在配置目录旁的 `runtime.log`。
+- 所有导出与展示的日志都会先做脱敏（Bearer、Cookie、`ghp_` / `github_pat_` / `lpk_` 等）。
+
 ## 端口占用怎么处理
 
 安装向导第一步就问「服务端口」（默认 5005），`install_init` 会当场检查：
