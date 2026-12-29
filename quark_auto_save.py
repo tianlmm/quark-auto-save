@@ -438,8 +438,11 @@ class Quark:
             del headers["cookie"]
         try:
             response = requests.request(method, url, headers=headers, **kwargs)
-            # print(f"{response.text}")
-            # response.raise_for_status()  # 检查请求是否成功，但返回非200也会抛出异常
+            # 接口返回非 JSON（风控页/HTML 错误页）时，先打印线索再让调用方 .json() 抛错
+            ctype = (response.headers.get("content-type") or "").lower()
+            if response.content and "json" not in ctype:
+                snippet = response.text[:200].replace("\n", " ")
+                print(f"⚠️ 接口返回非 JSON: HTTP {response.status_code} {url[:120]} | {snippet}")
             return response
         except Exception as e:
             print(f"_send_request error:\n{e}")

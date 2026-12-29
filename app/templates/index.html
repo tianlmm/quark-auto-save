@@ -1163,7 +1163,7 @@
           this.run_log = '';
           try {
             // 1. 发送 POST 请求
-            const response = await fetch(`/run_script_now`, {
+            const response = await fetch(BASE + `/run_script_now`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json'

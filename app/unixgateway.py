@@ -168,17 +168,23 @@ class Gateway:
             try:
                 up.request(method, path, body=body if body else None, headers=hdrs)
                 resp = up.getresponse()
-                payload = resp.read()
+                # 流式转发：以前 resp.read() 把整个响应缓冲起来，SSE 的“运行日志”要等任务
+                # 全部跑完才一次性出现，长任务看起来像“点了没反应”。现在边读边发。
                 out = [f"HTTP/1.1 {resp.status} {resp.reason}".encode("latin-1")]
                 for k, v in resp.getheaders():
-                    if k.lower() in ("transfer-encoding", "connection", "content-length"):
+                    if k.lower() in ("transfer-encoding", "connection", "content-length", "keep-alive"):
                         continue
                     out.append(f"{k}: {v}".encode("latin-1"))
-                out.append(f"Content-Length: {len(payload)}".encode("latin-1"))
+                if resp.length is not None:
+                    out.append(f"Content-Length: {resp.length}".encode("latin-1"))
                 out.append(b"Connection: close")
-                out.append(b"")
-                out.append(payload)
-                conn.sendall(b"\r\n".join(out))
+                conn.sendall(b"\r\n".join(out) + b"\r\n\r\n")
+                if method.upper() != "HEAD" and resp.status not in (204, 304):
+                    while True:
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        conn.sendall(chunk)
             finally:
                 up.close()
         except (BrokenPipeError, ConnectionResetError) as e:

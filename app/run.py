@@ -136,6 +136,14 @@ def get_login_token():
     return gen_md5(f"token{username}{password}+-*/")[8:24]
 
 
+def request_base():
+    """当前入口的前缀：经网关转发时为 /app/quark-auto-save，端口直连时为空。"""
+    base = request.headers.get("X-Forwarded-Prefix", "")
+    if not base and GATEWAY_PREFIX and request.path.startswith(GATEWAY_PREFIX):
+        base = GATEWAY_PREFIX
+    return base.rstrip("/")
+
+
 def auth_enabled():
     # WEBUI_AUTH=on 恢复账号密码校验；默认 off，保持“免登录”行为（注意只在内网暴露端口）
     return os.environ.get("WEBUI_AUTH", "off").strip().lower() in ("on", "1", "true", "yes")
@@ -176,11 +184,11 @@ def login():
             return redirect(url_for("index"))
         else:
             logging.info(f">>> 用户 {username} 登录失败")
-            return render_template("login.html", message="登录失败")
+            return render_template("login.html", message="登录失败", base=request_base())
 
     if is_login():
         return redirect(url_for("index"))
-    return render_template("login.html", error=None)
+    return render_template("login.html", error=None, base=request_base())
 
 
 # 退出登录
