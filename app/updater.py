@@ -34,6 +34,7 @@ CODE_PATHS = [
     "plugins",
     "requirements.txt",
     "skills",
+    "service.sh",
 ]
 
 # 这些本地定制特征若在远端缺失，视为“会丢失定制”
@@ -41,8 +42,9 @@ SIGNATURES = [
     ("auto_repair_shareurl", "链接失效自动换链"),
 ]
 
-# 更新时必须保留的本地路径（远端包通常没有：fnOS 桌面入口等）
-PRESERVE_PATHS = ["service.sh"]
+# 更新时必须保留的本地路径。
+# service.sh 现在随代码一起更新（否则内部更新后启动脚本的新改动永远落不到已装机器上）
+PRESERVE_PATHS = []
 
 DEFAULT_CONFIG = {
     "repo": "tianlmm/quark-auto-save",
