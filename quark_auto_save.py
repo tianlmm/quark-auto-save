@@ -1339,7 +1339,13 @@ def do_save(account, tasklist=[]):
         if not is_time(task):
             print(f"任务不在运行周期内，跳过")
         else:
-            is_new_tree = account.do_save_task(task)
+            try:
+                is_new_tree = account.do_save_task(task)
+            except Exception as e:  # noqa: BLE001
+                # 一个任务出错不影响后面的任务；打印完整堆栈到任务输出（会进运行日志）
+                print(f"❌ 任务《{task.get('taskname')}》执行异常: {e!r}")
+                traceback.print_exc()
+                continue
 
             # 补充任务的插件配置
             def merge_dicts(a, b):

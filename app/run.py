@@ -681,7 +681,14 @@ def run_python(args):
         else:
             logging.error(f">>> 任务执行失败，返回码: {result.returncode}")
             if result.stderr:
-                logging.error(f"错误信息: {result.stderr[:500]}")
+                # 之前截断到 500 字符，正好把最后的异常类型和原因切掉，排查时等于没信息
+                err = result.stderr.strip()
+                logging.error("错误信息（完整）:")
+                for line in err.split("\n"):
+                    logging.error(line)
+                last = err.split("\n")[-1].strip()
+                if last:
+                    logging.error(f">>> 异常摘要: {last}")
     except subprocess.TimeoutExpired as e:
         logging.error(f">>> 任务执行超时(>{TASK_TIMEOUT}s)，强制终止")
     except Exception as e:

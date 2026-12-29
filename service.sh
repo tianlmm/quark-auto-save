@@ -31,6 +31,11 @@ PY="${APP_DIR}/venv/bin/python"
 
 cd "${APP_DIR}" || exit 1
 
+# stdout 日志不会自动轮转，启动时超过 5MB 就滚一份
+if [ -f "${LOG}" ] && [ "$(wc -c < "${LOG}" 2>/dev/null || echo 0)" -gt 5242880 ]; then
+  mv -f "${LOG}" "${LOG}.1" 2>/dev/null || true
+fi
+
 echo "[supervisor] $(date '+%F %T') 启动，python=${PY} port=${PORT} auth=${WEBUI_AUTH}" >> "${LOG}"
 
 CHILD=""

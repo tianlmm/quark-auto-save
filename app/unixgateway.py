@@ -181,6 +181,9 @@ class Gateway:
                 conn.sendall(b"\r\n".join(out))
             finally:
                 up.close()
+        except (BrokenPipeError, ConnectionResetError) as e:
+            # 浏览器关页 / 更新重启时的正常断开，不记 WARNING
+            logging.debug(f"[gateway] 连接断开：{e}")
         except Exception as e:  # noqa: BLE001
             logging.warning(f"[gateway] 转发失败：{e}")
             try:
